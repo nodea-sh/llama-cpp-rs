@@ -219,6 +219,20 @@ impl LlamaModelParams {
         self.params.n_gpu_layers
     }
 
+    /// The first layer to load, as the start of the half-open layer range
+    /// `[start, end)`. `0` with an `end` of `0` means load the whole model.
+    #[must_use]
+    pub fn layer_start(&self) -> i32 {
+        self.params.layer_start
+    }
+
+    /// One past the last layer to load, as the end of the half-open layer range
+    /// `[start, end)`. `0` means "up to the last layer".
+    #[must_use]
+    pub fn layer_end(&self) -> i32 {
+        self.params.layer_end
+    }
+
     /// The GPU that is used for scratch and small tensors
     #[must_use]
     pub fn main_gpu(&self) -> i32 {
@@ -304,6 +318,29 @@ impl LlamaModelParams {
         // to MAX
         let n_gpu_layers = i32::try_from(n_gpu_layers).unwrap_or(i32::MAX);
         self.params.n_gpu_layers = n_gpu_layers;
+        self
+    }
+
+    /// Loads only the half-open layer range `[start, end)` instead of the whole
+    /// model. `end == 0` means "up to the last layer", so
+    /// `with_layer_range(start, 0)` loads from `start` to the end. The default
+    /// (`start == 0`, `end == 0`) loads every layer.
+    ///
+    /// Maps to `llama_model_params.layer_start` / `layer_end`. The load fails if
+    /// the architecture does not support splitting into a range, if the range is
+    /// invalid for the model's layer count, or for models with NextN layers;
+    /// llama.cpp logs the reason and returns a null model.
+    ///
+    /// ```
+    /// # use llama_cpp_4::model::params::LlamaModelParams;
+    /// let params = LlamaModelParams::default().with_layer_range(4, 8);
+    /// assert_eq!(params.layer_start(), 4);
+    /// assert_eq!(params.layer_end(), 8);
+    /// ```
+    #[must_use]
+    pub fn with_layer_range(mut self, start: i32, end: i32) -> Self {
+        self.params.layer_start = start;
+        self.params.layer_end = end;
         self
     }
 
